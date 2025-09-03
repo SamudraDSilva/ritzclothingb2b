@@ -1,83 +1,51 @@
-import { io, Socket } from 'socket.io-client';
+// @/lib/socket.ts
+import { io, Socket } from "socket.io-client";
 
 class SocketService {
   private socket: Socket | null = null;
-  private reconnectAttempts = 0;
-  private maxReconnectAttempts = 5;
-  private reconnectDelay = 1000;
+  private token: string | null = null;
 
-  connect(token: string): Promise<Socket> {
-    return new Promise((resolve, reject) => {
-      console.log('SocketService: Attempting to connect to server...');
-      
-      if (this.socket?.connected) {
-        console.log('SocketService: Already connected');
-        resolve(this.socket);
-        return;
-      }
+  connect(token: string): Socket {
+    console.log("SocketService: Attempting to connect with token:", !!token);
 
-      this.socket = io('http://localhost:3000', {
-        auth: {
-          token: token
-        },
-        transports: ['websocket', 'polling'],
-        timeout: 20000,
-        forceNew: true
-      });
+    if (this.socket?.connected) {
+      console.log("SocketService: Already connected");
+      return this.socket;
+    }
 
-      this.socket.on('connect', () => {
-        console.log('SocketService: Connected successfully');
-        this.reconnectAttempts = 0;
-        resolve(this.socket!);
-      });
+    this.token = token;
 
-      this.socket.on('connect_error', (error) => {
-        console.error(`SocketService: Socket connection error (attempt ${this.reconnectAttempts + 1}/${this.maxReconnectAttempts}):`, error.message);
-        
-        this.reconnectAttempts++;
-        
-        if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-          console.error('SocketService: Max reconnection attempts reached, giving up');
-          this.socket?.disconnect();
-          reject(error);
-        } else {
-          // Wait before next attempt
-          setTimeout(() => {
-            console.log(`SocketService: Retrying connection (attempt ${this.reconnectAttempts + 1}/${this.maxReconnectAttempts})`);
-          }, this.reconnectDelay * this.reconnectAttempts);
-        }
-      });
+    // Replace with your actual backend URL
+    const serverUrl =
+      process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-      this.socket.on('disconnect', (reason) => {
-        console.log('SocketService: Disconnected:', reason);
-        
-        if (reason === 'io server disconnect') {
-          // Server initiated disconnect, don't reconnect
-          console.log('SocketService: Server initiated disconnect');
-        } else {
-          // Client initiated disconnect or network issue, attempt to reconnect
-          console.log('SocketService: Attempting to reconnect...');
-        }
-      });
-
-      this.socket.on('reconnect', (attemptNumber) => {
-        console.log(`SocketService: Reconnected after ${attemptNumber} attempts`);
-        this.reconnectAttempts = 0;
-      });
-
-      this.socket.on('reconnect_error', (error) => {
-        console.error('SocketService: Reconnection error:', error.message);
-      });
-
-      this.socket.on('error', (error) => {
-        console.error('SocketService: Socket error:', error);
-      });
+    this.socket = io(serverUrl, {
+      auth: {
+        token: token,
+      },
+      transports: ["websocket", "polling"],
+      timeout: 20000,
+      forceNew: true,
     });
+
+    this.socket.on("connect", () => {
+      console.log("SocketService: Connected to server");
+    });
+
+    this.socket.on("disconnect", (reason) => {
+      console.log("SocketService: Disconnected:", reason);
+    });
+
+    this.socket.on("connect_error", (error) => {
+      console.error("SocketService: Connection error:", error);
+    });
+
+    return this.socket;
   }
 
   disconnect() {
-    console.log('SocketService: Disconnecting...');
     if (this.socket) {
+      console.log("SocketService: Disconnecting");
       this.socket.disconnect();
       this.socket = null;
     }
@@ -87,74 +55,79 @@ class SocketService {
     return this.socket?.connected || false;
   }
 
-  getSocket(): Socket | null {
-    return this.socket;
-  }
-
-  // Message handling methods
-  joinConversation(conversationId: string) {
-    if (this.socket?.connected) {
-      console.log('SocketService: Joining conversation:', conversationId);
-      this.socket.emit('join_conversation', conversationId);
-    }
-  }
-
-  leaveConversation(conversationId: string) {
-    if (this.socket?.connected) {
-      console.log('SocketService: Leaving conversation:', conversationId);
-      this.socket.emit('leave_conversation', conversationId);
-    }
-  }
-
+  // Message events
   sendMessage(messageData: any) {
     if (this.socket?.connected) {
-      console.log('SocketService: Sending message:', messageData);
-      this.socket.emit('send_message', messageData);
+      console.log("SocketService: Sending message:", messageData);
+      this.socket.emit("sendMessage", messageData);
     } else {
-      console.error('SocketService: Cannot send message - not connected');
+      console.error("SocketService: Cannot send message - not connected");
+      throw new Error("Socket not connected");
     }
   }
 
   onNewMessage(callback: (message: any) => void) {
     if (this.socket) {
-      this.socket.on('new_message', callback);
+      this.socket.on("newMessage", callback);
     }
   }
 
   onMessageNotification(callback: (notification: any) => void) {
     if (this.socket) {
-      this.socket.on('message_notification', callback);
+      this.socket.on("messageNotification", callback);
     }
   }
 
-  onUserTyping(callback: (data: any) => void) {
+  onMessagesRead(callback: (data: any) => void) {
     if (this.socket) {
-      this.socket.on('user_typing', callback);
+      this.socket.on("messagesRead", callback);
     }
   }
 
-  onUserStopTyping(callback: (data: any) => void) {
-    if (this.socket) {
-      this.socket.on('user_stop_typing', callback);
+  // Conversation events
+  joinConversation(conversationId: string) {
+    if (this.socket?.connected) {
+      console.log("SocketService: Joining conversation:", conversationId);
+      this.socket.emit("joinConversation", conversationId);
     }
   }
 
+  leaveConversation(conversationId: string) {
+    if (this.socket?.connected) {
+      console.log("SocketService: Leaving conversation:", conversationId);
+      this.socket.emit("leaveConversation", conversationId);
+    }
+  }
+
+  markAsRead(conversationId: string) {
+    if (this.socket?.connected) {
+      console.log("SocketService: Marking as read:", conversationId);
+      this.socket.emit("markAsRead", conversationId);
+    }
+  }
+
+  // Typing events
   startTyping(conversationId: string) {
     if (this.socket?.connected) {
-      this.socket.emit('typing_start', { conversationId });
+      this.socket.emit("typing", { conversationId, typing: true });
     }
   }
 
   stopTyping(conversationId: string) {
     if (this.socket?.connected) {
-      this.socket.emit('typing_stop', { conversationId });
+      this.socket.emit("typing", { conversationId, typing: false });
     }
   }
 
-  // Remove all listeners
-  removeAllListeners() {
+  onTyping(
+    callback: (data: {
+      conversationId: string;
+      userId: string;
+      typing: boolean;
+    }) => void
+  ) {
     if (this.socket) {
-      this.socket.removeAllListeners();
+      this.socket.on("userTyping", callback);
     }
   }
 }

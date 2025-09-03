@@ -1,6 +1,6 @@
-import { Link, useLocation } from "react-router-dom"
-import { cn } from "@/lib/utils"
-import { useAuth } from "@/contexts/AuthContext"
+import { Link, useLocation } from "react-router-dom";
+import { cn } from "@/lib/utils";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   Home,
   Package,
@@ -16,33 +16,33 @@ import {
   FileText,
   X,
   Star,
-  TrendingUp
-} from "lucide-react"
+  TrendingUp,
+} from "lucide-react";
 
 interface SidebarProps {
-  sidebarOpen: boolean
-  setSidebarOpen: (open: boolean) => void
+  sidebarOpen: boolean;
+  setSidebarOpen: (open: boolean) => void;
 }
 
 export function Sidebar({ sidebarOpen, setSidebarOpen }: SidebarProps) {
-  const location = useLocation()
-  const { isAdmin } = useAuth()
+  const location = useLocation();
+  const { isAdmin } = useAuth();
 
-  console.log('Sidebar: isAdmin value:', isAdmin);
-  console.log('Sidebar: user from auth context:', useAuth().user);
-  console.log('Sidebar: user role:', useAuth().user?.role);
-  console.log('Sidebar: Should show admin navigation:', isAdmin);
-  console.log('Sidebar: Should show main navigation:', !isAdmin);
+  console.log("Sidebar: isAdmin value:", isAdmin);
+  console.log("Sidebar: user from auth context:", useAuth().user);
+  console.log("Sidebar: user role:", useAuth().user?.role);
+  console.log("Sidebar: Should show admin navigation:", isAdmin);
+  console.log("Sidebar: Should show main navigation:", !isAdmin);
 
   const mainNavigation = [
-    { name: "Dashboard", href: "/", icon: Home },
+    { name: "Home", href: "/", icon: Home },
     { name: "Products", href: "/products", icon: Package },
+    { name: "Dashboard", href: "/dashboard", icon: Info },
     { name: "Cart", href: "/cart", icon: ShoppingCart },
     { name: "Orders", href: "/orders", icon: ClipboardList },
-    { name: "Profile", href: "/profile", icon: User },
+    // { name: "Profile", href: "/profile", icon: User },
     { name: "Contact Us", href: "/contact", icon: Phone },
-    { name: "About Us", href: "/about", icon: Info },
-  ]
+  ];
 
   const adminItems = [
     {
@@ -60,11 +60,11 @@ export function Sidebar({ sidebarOpen, setSidebarOpen }: SidebarProps) {
       url: "/admin/orders",
       icon: ShoppingCart,
     },
-    {
-      title: "Quotes",
-      url: "/admin/quotes",
-      icon: FileText,
-    },
+    // {
+    //   title: "Quotes",
+    //   url: "/admin/quotes",
+    //   icon: FileText,
+    // },
     {
       title: "Customers",
       url: "/admin/customers",
@@ -75,17 +75,17 @@ export function Sidebar({ sidebarOpen, setSidebarOpen }: SidebarProps) {
       url: "/admin/reviews",
       icon: Star,
     },
-    {
-      title: "Support",
-      url: "/admin/support",
-      icon: MessageSquare,
-    },
+    // {
+    //   title: "Support",
+    //   url: "/admin/support",
+    //   icon: MessageSquare,
+    // },
     {
       title: "Reports",
       url: "/admin/reports",
       icon: TrendingUp,
     },
-  ]
+  ];
 
   return (
     <>
@@ -98,13 +98,15 @@ export function Sidebar({ sidebarOpen, setSidebarOpen }: SidebarProps) {
       )}
 
       {/* Sidebar - Fixed positioning with proper z-index and responsive behavior */}
-      <div className={cn(
-        "fixed top-16 left-0 z-30 h-[calc(100vh-4rem)] w-64 transform bg-white shadow-lg transition-transform duration-300 ease-in-out border-r border-gray-200",
-        // On mobile: slide in/out based on sidebarOpen state
-        // On desktop (lg+): always visible (translate-x-0)
-        "lg:translate-x-0",
-        sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
-      )}>
+      <div
+        className={cn(
+          "fixed top-16 left-0 z-30 h-[calc(100vh-4rem)] w-64 transform bg-white shadow-lg transition-transform duration-300 ease-in-out border-r border-gray-200",
+          // On mobile: slide in/out based on sidebarOpen state
+          // On desktop (lg+): always visible (translate-x-0)
+          "lg:translate-x-0",
+          sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+        )}
+      >
         <div className="flex h-full flex-col overflow-y-auto">
           {/* Mobile close button */}
           <div className="flex items-center justify-between p-4 lg:hidden border-b border-gray-200">
@@ -125,7 +127,7 @@ export function Sidebar({ sidebarOpen, setSidebarOpen }: SidebarProps) {
                   Main
                 </h3>
                 {mainNavigation.map((item) => {
-                  const isActive = location.pathname === item.href
+                  const isActive = location.pathname === item.href;
                   return (
                     <Link
                       key={item.name}
@@ -141,12 +143,14 @@ export function Sidebar({ sidebarOpen, setSidebarOpen }: SidebarProps) {
                       <item.icon
                         className={cn(
                           "mr-3 h-5 w-5 flex-shrink-0",
-                          isActive ? "text-blue-500" : "text-gray-400 group-hover:text-gray-500"
+                          isActive
+                            ? "text-blue-500"
+                            : "text-gray-400 group-hover:text-gray-500"
                         )}
                       />
                       {item.name}
                     </Link>
-                  )
+                  );
                 })}
               </div>
             )}
@@ -158,7 +162,7 @@ export function Sidebar({ sidebarOpen, setSidebarOpen }: SidebarProps) {
                   Admin
                 </h3>
                 {adminItems.map((item) => {
-                  const isActive = location.pathname === item.url
+                  const isActive = location.pathname === item.url;
                   return (
                     <Link
                       key={item.title}
@@ -174,12 +178,14 @@ export function Sidebar({ sidebarOpen, setSidebarOpen }: SidebarProps) {
                       <item.icon
                         className={cn(
                           "mr-3 h-5 w-5 flex-shrink-0",
-                          isActive ? "text-blue-500" : "text-gray-400 group-hover:text-gray-500"
+                          isActive
+                            ? "text-blue-500"
+                            : "text-gray-400 group-hover:text-gray-500"
                         )}
                       />
                       {item.title}
                     </Link>
-                  )
+                  );
                 })}
               </div>
             )}
@@ -187,5 +193,5 @@ export function Sidebar({ sidebarOpen, setSidebarOpen }: SidebarProps) {
         </div>
       </div>
     </>
-  )
+  );
 }

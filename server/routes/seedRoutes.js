@@ -1,12 +1,5 @@
 const express = require('express');
-const bcrypt = require('bcrypt');
-const User = require('../models/User');
-const Category = require('../models/Category');
-const Material = require('../models/Material');
-const Product = require('../models/Product');
-const Order = require('../models/Order');
-const Review = require('../models/Review');
-const Quote = require('../models/Quote');
+const { seedDatabase } = require('../seed');
 
 const router = express.Router();
 
@@ -15,32 +8,38 @@ router.post('/seed', async (req, res) => {
   try {
     console.log('SEED ROUTE: Seed endpoint called via API');
     console.log('SEED ROUTE: Starting database seeding process...');
-
-    // Call the seed function
-    const result = await seedDatabaseForAPI();
-
+    
+    // Call the seed function but don't let it exit the process
+    await seedDatabaseForAPI();
+    
     console.log('SEED ROUTE: Database seeding completed successfully');
-    console.log('SEED ROUTE: Result:', result);
-
     res.json({
       success: true,
-      message: 'Database seeded successfully',
-      data: result
+      message: 'Database seeded successfully'
     });
   } catch (error) {
     console.error('SEED ROUTE: Error seeding database:', error);
     console.error('SEED ROUTE: Error details:', error.message);
-    console.error('SEED ROUTE: Error stack:', error.stack);
     res.status(500).json({
       success: false,
-      message: error.message,
-      error: error.message
+      message: error.message
     });
   }
 });
 
 // Modified seed function that doesn't exit the process
 const seedDatabaseForAPI = async () => {
+  const mongoose = require('mongoose');
+  const bcrypt = require('bcrypt');
+  
+  const User = require('../models/User');
+  const Category = require('../models/Category');
+  const Material = require('../models/Material');
+  const Product = require('../models/Product');
+  const Order = require('../models/Order');
+  const Review = require('../models/Review');
+  const Quote = require('../models/Quote');
+
   try {
     console.log('SEED API: ========================================');
     console.log('SEED API: Starting database seeding process...');
@@ -80,7 +79,7 @@ const seedDatabaseForAPI = async () => {
         companyName: 'Smith Enterprises',
         businessType: 'Retailer',
         address: '456 Business Ave, Business City, BC 67890',
-        role: 'customer',
+        role: 'user',
         isVerified: true
       },
       {
@@ -91,7 +90,7 @@ const seedDatabaseForAPI = async () => {
         companyName: 'Johnson Corp',
         businessType: 'Distributor',
         address: '789 Commerce St, Commerce City, CC 11111',
-        role: 'customer',
+        role: 'user',
         isVerified: true
       },
       {
@@ -102,7 +101,7 @@ const seedDatabaseForAPI = async () => {
         companyName: 'Brown Industries',
         businessType: 'Retailer',
         address: '321 Trade Blvd, Trade City, TC 22222',
-        role: 'customer',
+        role: 'user',
         isVerified: true
       },
       {
@@ -111,9 +110,9 @@ const seedDatabaseForAPI = async () => {
         email: 'lisa@company4.com',
         password: hashedPassword,
         companyName: 'Davis Fashion',
-        businessType: 'Retailer',
+        businessType: 'Boutique',
         address: '654 Style Street, Style City, SC 33333',
-        role: 'customer',
+        role: 'user',
         isVerified: true
       }
     ]);
@@ -220,20 +219,13 @@ const seedDatabaseForAPI = async () => {
 
     // Seed orders
     console.log('SEED API: Creating orders...');
-    const regularUsers = users.filter(user => user.role === 'customer');
-    
-    // Get current order count to generate unique order numbers
-    const existingOrderCount = await Order.countDocuments();
-    console.log('SEED API: Existing order count:', existingOrderCount);
-    
+    const regularUsers = users.filter(user => user.role === 'user');
     const orders = await Order.insertMany([
       {
-        orderNumber: `ORD-${String(existingOrderCount + 1).padStart(6, '0')}`, // Manually generate order number
         userId: regularUsers[0]._id,
         items: [
           {
             productId: products[0]._id,
-            productName: products[0].name,
             quantity: 100,
             unitPrice: 12.99,
             customization: {
@@ -245,21 +237,19 @@ const seedDatabaseForAPI = async () => {
           }
         ],
         totalAmount: 1299,
-        status: 'delivered',
+        status: 'completed',
         shippingAddress: '456 Business Ave, Business City, BC 67890',
         timeline: [
           { status: 'pending', date: new Date('2024-01-15'), notes: 'Order placed' },
-          { status: 'delivered', date: new Date('2024-01-28'), notes: 'Order delivered' }
+          { status: 'completed', date: new Date('2024-01-28'), notes: 'Order delivered' }
         ],
         createdAt: new Date('2024-01-15')
       },
       {
-        orderNumber: `ORD-${String(existingOrderCount + 2).padStart(6, '0')}`, // Manually generate order number
         userId: regularUsers[1]._id,
         items: [
           {
             productId: products[2]._id,
-            productName: products[2].name,
             quantity: 30,
             unitPrice: 24.99,
             customization: {
@@ -270,17 +260,16 @@ const seedDatabaseForAPI = async () => {
           }
         ],
         totalAmount: 749.70,
-        status: 'delivered',
+        status: 'completed',
         shippingAddress: '321 Trade Blvd, Trade City, TC 22222',
         timeline: [
           { status: 'pending', date: new Date('2024-01-10'), notes: 'Order placed' },
-          { status: 'delivered', date: new Date('2024-01-22'), notes: 'Order delivered' }
+          { status: 'completed', date: new Date('2024-01-22'), notes: 'Order delivered' }
         ],
         createdAt: new Date('2024-01-10')
       }
     ]);
     console.log(`SEED API: Created ${orders.length} orders`);
-    console.log('SEED API: Order numbers created:', orders.map(o => o.orderNumber));
 
     // Seed reviews
     console.log('SEED API: Creating reviews...');
@@ -373,9 +362,9 @@ const seedDatabaseForAPI = async () => {
         quantity: 75,
         unitPrice: 17.99,
         totalAmount: 1349.25,
-        color: 'White', // Move color to top level
-        size: 'M', // Move size to top level
         customization: {
+          color: 'White',
+          size: 'M',
           logo: true,
           logoPosition: 'chest'
         },
@@ -386,7 +375,7 @@ const seedDatabaseForAPI = async () => {
     ]);
     console.log(`SEED API: Created ${quotes.length} quotes`);
 
-    // Final verification and return counts
+    // Final verification
     const finalCounts = {
       users: await User.countDocuments(),
       categories: await Category.countDocuments(),
@@ -405,7 +394,6 @@ const seedDatabaseForAPI = async () => {
     return finalCounts;
   } catch (error) {
     console.error('SEED API: Error during seeding:', error);
-    console.error('SEED API: Error stack:', error.stack);
     throw error;
   }
 };

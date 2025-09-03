@@ -1,118 +1,253 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Award,
   Users,
-  Globe,
+  Factory,
+  TrendingUp,
   Zap,
   Shield,
   Heart,
   Target,
-  TrendingUp,
-  Factory,
+  Star,
   Truck,
   CheckCircle,
-  Star
-} from "lucide-react"
-import { useNavigate } from "react-router-dom"
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
 
 export function AboutUs() {
-  const navigate = useNavigate()
+  const navigate = useNavigate();
+
+  // Hero slides data with images from the document context
+  const slides = [
+    {
+      title: "State-of-the-Art Production at Yapahuwa",
+      description:
+        "With six factories across Sri Lanka, our skilled team at Ritz Clothing delivers top-quality products for global brands.",
+      image: "https://www.ritzclothing.lk/images/banner/bn2.jpg",
+    },
+    {
+      title: "Crafting Garments with Perfection",
+      description:
+        "Specializing in Babywear, Kidswear, Casualwear, and more for leading brands in the UK, USA, South Korea, and Europe.",
+      image: "https://www.ritzclothing.lk/images/banner/bn3.jpg",
+    },
+    {
+      title: "Empowering Our Workforce",
+      description:
+        "As a top employer in the district, we foster equal opportunities and a safe environment for our Ritz family.",
+      image: "https://www.ritzclothing.lk/images//banner/bn1.jpg",
+    },
+    {
+      title: "Expanded Production Hub in Nikaweratiya",
+      description:
+        "Our advanced facility meets the growing demands of our global clientele with cutting-edge technology.",
+      image: "https://www.ritzclothing.lk/images//banner/bn-nikawaratiya.jpg",
+    },
+  ];
+
+  // State for controlling the active slide
+  const [currentSlide, setCurrentSlide] = useState(0);
+
+  // Auto-slide functionality
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentSlide((prev) => (prev + 1) % slides.length);
+    }, 5000); // Change slide every 5 seconds
+    return () => clearInterval(interval);
+  }, [slides.length]);
+
+  const handleDotClick = (index) => {
+    setCurrentSlide(index);
+  };
+
+  const handlePrevSlide = () => {
+    setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
+  };
+
+  const handleNextSlide = () => {
+    setCurrentSlide((prev) => (prev + 1) % slides.length);
+  };
 
   const stats = [
-    { label: "Years in Business", value: "15+", icon: Award },
-    { label: "Happy Clients", value: "5,000+", icon: Users },
-    { label: "Countries Served", value: "25+", icon: Globe },
-    { label: "Products Delivered", value: "1M+", icon: TrendingUp }
-  ]
+    { label: "Years in Business", value: "13+", icon: Award },
+    { label: "Employees", value: "4,755+", icon: Users },
+    { label: "Factories", value: "6", icon: Factory },
+    { label: "Monthly Production", value: "3.5M+", icon: TrendingUp },
+  ];
 
   const values = [
     {
       icon: Shield,
-      title: "Quality First",
-      description: "We never compromise on quality. Every product goes through rigorous quality checks."
+      title: "Trust",
+      description:
+        "Built over years to deliver the best products to our customers, ensuring reliability and quality.",
     },
     {
       icon: Zap,
-      title: "Fast Delivery",
-      description: "Quick turnaround times without sacrificing quality or attention to detail."
+      title: "Innovation",
+      description:
+        "Innovating at every point to lead the way in achieving our goals and exceeding expectations.",
     },
     {
       icon: Heart,
-      title: "Customer Focused",
-      description: "Your success is our success. We're committed to exceeding your expectations."
+      title: "Passion",
+      description:
+        "Driven by passion to achieve the best and provide products beyond customer expectations.",
     },
     {
       icon: Target,
-      title: "Innovation",
-      description: "Constantly evolving our processes and products to serve you better."
-    }
-  ]
+      title: "Community Focus",
+      description:
+        "Working for the betterment of the community while aiming to be the best in the industry.",
+    },
+  ];
 
   const milestones = [
     {
-      year: "2009",
-      title: "Company Founded",
-      description: "Started as a small family business with a vision to provide quality clothing."
-    },
-    {
       year: "2012",
-      title: "First Major Contract",
-      description: "Secured our first enterprise client, marking our entry into B2B market."
+      title: "Company Founded",
+      description:
+        "Established operations at Nikaweratiya Factory with 60 Machine Operators, now operating with 550.",
     },
     {
       year: "2015",
-      title: "International Expansion",
-      description: "Expanded operations to serve clients across North America and Europe."
+      title: "Magallegama Acquisition",
+      description:
+        "Acquired Magallegama Factory with 150 Machine Operators, now operating with 432.",
+    },
+    {
+      year: "2016",
+      title: "Polpithigama Factory",
+      description:
+        "Commenced operations at Polpithigama Factory with 150 Machine Operators, now at 362.",
+    },
+    {
+      year: "2017",
+      title: "Alawwa & Humbuluwa Acquisition",
+      description:
+        "Acquired Alawwa and Humbuluwa Factories with 200 Machine Operators each, now at 334 each.",
     },
     {
       year: "2018",
-      title: "Digital Transformation",
-      description: "Launched our online B2B platform to streamline the ordering process."
+      title: "Yapahuwa Factory",
+      description:
+        "Began operations at Yapahuwa Factory with 400 Machine Operators, now at 800.",
     },
     {
       year: "2021",
-      title: "Sustainability Initiative",
-      description: "Committed to eco-friendly practices and sustainable manufacturing."
+      title: "Yapahuwa Expansion",
+      description:
+        "Expanded Yapahuwa Factory to accommodate 800 Machine Operators.",
+    },
+    {
+      year: "2022",
+      title: "Ritz Design Centre",
+      description:
+        "Established the Ritz Design Centre to enhance our design capabilities.",
+    },
+    {
+      year: "2023",
+      title: "Nikaweratiya Renovation",
+      description:
+        "Renovated and expanded Nikaweratiya plant to accommodate 550 Machine Operators.",
     },
     {
       year: "2024",
-      title: "Next Generation Platform",
-      description: "Launched our advanced B2B portal with enhanced customization features."
-    }
-  ]
+      title: "Polpithigama New Plant",
+      description:
+        "Construction of a new plant at Polpithigama to accommodate 2,000 Machine Operators.",
+    },
+  ];
 
   return (
     <div className="space-y-12">
-      {/* Hero Section */}
-      <div className="text-center space-y-6">
-        <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
-          About Ritz Clothing
-        </h1>
-        <p className="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
-          For over 15 years, we've been crafting premium clothing solutions for businesses worldwide. 
-          From custom corporate apparel to bulk orders, we're your trusted partner in professional clothing.
-        </p>
-        <div className="flex justify-center gap-4">
-          <Button size="lg" onClick={() => navigate('/contact')}>
-            Get in Touch
-          </Button>
-          <Button size="lg" variant="outline" onClick={() => navigate('/products')}>
-            View Products
-          </Button>
+      {/* Hero Section with Modern Slideshow */}
+      <div className="relative h-[600px] overflow-hidden rounded-3xl">
+        {slides.map((slide, index) => (
+          <div
+            key={index}
+            className={`absolute inset-0 transition-all duration-1000 ease-in-out ${
+              index === currentSlide
+                ? "opacity-100 scale-100"
+                : "opacity-0 scale-105"
+            }`}
+            style={{
+              backgroundImage: `url(${slide.image})`,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+              backgroundAttachment: "fixed", // Parallax effect
+            }}
+          >
+            <div className="absolute inset-0 bg-gradient-to-b from-black/60 to-black/40 flex items-center justify-center">
+              <div className="text-center text-white space-y-6 px-4 sm:px-8">
+                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight drop-shadow-lg">
+                  {slide.title}
+                </h1>
+                <p className="text-lg sm:text-xl lg:text-2xl max-w-3xl mx-auto leading-relaxed drop-shadow-md">
+                  {slide.description}
+                </p>
+                <div className="flex justify-center gap-4">
+                  <Button size="lg" onClick={() => navigate("/products")}>
+                    View Products
+                  </Button>
+                  {/* <Button
+                    size="lg"
+                    variant="outline"
+                    onClick={() => navigate("/contact")}
+                  >
+                    Get in Touch
+                  </Button> */}
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+        {/* Navigation Arrows */}
+        <button
+          className="absolute left-4 top-1/2 transform -translate-y-1/2 bg-white/20 hover:bg-white/40 text-white p-3 rounded-full transition-colors"
+          onClick={handlePrevSlide}
+        >
+          <ChevronLeft className="h-6 w-6" />
+        </button>
+        <button
+          className="absolute right-4 top-1/2 transform -translate-y-1/2 bg-white/20 hover:bg-white/40 text-white p-3 rounded-full transition-colors"
+          onClick={handleNextSlide}
+        >
+          <ChevronRight className="h-6 w-6" />
+        </button>
+        {/* Slide Indicators */}
+        <div className="absolute bottom-6 left-0 right-0 flex justify-center gap-3">
+          {slides.map((_, index) => (
+            <button
+              key={index}
+              className={`h-3 w-3 rounded-full transition-all ${
+                index === currentSlide ? "bg-white scale-125" : "bg-white/50"
+              }`}
+              onClick={() => handleDotClick(index)}
+            />
+          ))}
         </div>
       </div>
 
       {/* Stats Section */}
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat, index) => (
-          <Card key={index} className="bg-white/60 backdrop-blur-sm border-0 shadow-lg text-center">
+          <Card
+            key={index}
+            className="bg-white/60 backdrop-blur-sm border-0 shadow-lg text-center"
+          >
             <CardContent className="p-6">
               <div className="h-12 w-12 rounded-full bg-blue-100 flex items-center justify-center mx-auto mb-4">
                 <stat.icon className="h-6 w-6 text-blue-600" />
               </div>
-              <div className="text-3xl font-bold text-blue-600 mb-2">{stat.value}</div>
+              <div className="text-3xl font-bold text-blue-600 mb-2">
+                {stat.value}
+              </div>
               <div className="text-muted-foreground">{stat.label}</div>
             </CardContent>
           </Card>
@@ -128,8 +263,9 @@ export function AboutUs() {
               <h2 className="text-2xl font-bold">Our Mission</h2>
             </div>
             <p className="text-blue-100 text-lg leading-relaxed">
-              To empower businesses with high-quality, customizable clothing solutions that enhance 
-              their brand identity while providing exceptional value and service excellence.
+              Innovation at every point to lead the way in achieving our goals,
+              delivering trusted products, and providing exceptional value to
+              our customers.
             </p>
           </CardContent>
         </Card>
@@ -141,8 +277,8 @@ export function AboutUs() {
               <h2 className="text-2xl font-bold">Our Vision</h2>
             </div>
             <p className="text-purple-100 text-lg leading-relaxed">
-              To be the global leader in B2B clothing solutions, known for innovation, 
-              sustainability, and creating lasting partnerships with businesses worldwide.
+              To be the most trusted and reliable apparel sourcing partner in
+              the world, known for quality, innovation, and strong partnerships.
             </p>
           </CardContent>
         </Card>
@@ -152,7 +288,9 @@ export function AboutUs() {
       <Card className="bg-white/60 backdrop-blur-sm border-0 shadow-lg">
         <CardHeader className="text-center">
           <CardTitle className="text-3xl font-bold">Our Core Values</CardTitle>
-          <p className="text-muted-foreground">The principles that guide everything we do</p>
+          <p className="text-muted-foreground">
+            The principles that guide everything we do
+          </p>
         </CardHeader>
         <CardContent>
           <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-4">
@@ -173,7 +311,9 @@ export function AboutUs() {
       <Card className="bg-white/60 backdrop-blur-sm border-0 shadow-lg">
         <CardHeader className="text-center">
           <CardTitle className="text-3xl font-bold">Our Journey</CardTitle>
-          <p className="text-muted-foreground">Key milestones in our growth story</p>
+          <p className="text-muted-foreground">
+            Key milestones in our growth story
+          </p>
         </CardHeader>
         <CardContent>
           <div className="space-y-8">
@@ -185,8 +325,12 @@ export function AboutUs() {
                   </Badge>
                 </div>
                 <div className="flex-1">
-                  <h4 className="text-lg font-semibold mb-2">{milestone.title}</h4>
-                  <p className="text-muted-foreground">{milestone.description}</p>
+                  <h4 className="text-lg font-semibold mb-2">
+                    {milestone.title}
+                  </h4>
+                  <p className="text-muted-foreground">
+                    {milestone.description}
+                  </p>
                 </div>
               </div>
             ))}
@@ -197,17 +341,24 @@ export function AboutUs() {
       {/* Why Choose Us */}
       <Card className="bg-white/60 backdrop-blur-sm border-0 shadow-lg">
         <CardHeader className="text-center">
-          <CardTitle className="text-3xl font-bold">Why Choose Ritz Clothing?</CardTitle>
-          <p className="text-muted-foreground">What sets us apart in the industry</p>
+          <CardTitle className="text-3xl font-bold">
+            Why Choose Ritz Clothing?
+          </CardTitle>
+          <p className="text-muted-foreground">
+            What sets us apart in the industry
+          </p>
         </CardHeader>
         <CardContent>
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             <div className="flex items-start gap-4 p-4 rounded-lg bg-white/50">
               <Factory className="h-8 w-8 text-blue-600 flex-shrink-0 mt-1" />
               <div>
-                <h4 className="font-semibold mb-2">State-of-the-Art Manufacturing</h4>
+                <h4 className="font-semibold mb-2">
+                  Advanced Manufacturing Facilities
+                </h4>
                 <p className="text-sm text-muted-foreground">
-                  Modern facilities with advanced equipment ensuring consistent quality and efficiency.
+                  Six state-of-the-art factories across Sri Lanka, producing
+                  over 3.5 million pieces monthly.
                 </p>
               </div>
             </div>
@@ -215,9 +366,10 @@ export function AboutUs() {
             <div className="flex items-start gap-4 p-4 rounded-lg bg-white/50">
               <Truck className="h-8 w-8 text-green-600 flex-shrink-0 mt-1" />
               <div>
-                <h4 className="font-semibold mb-2">Global Logistics Network</h4>
+                <h4 className="font-semibold mb-2">Global Reach</h4>
                 <p className="text-sm text-muted-foreground">
-                  Reliable shipping and delivery to over 25 countries with real-time tracking.
+                  Trusted by leading international brands for high-quality
+                  apparel solutions.
                 </p>
               </div>
             </div>
@@ -227,7 +379,8 @@ export function AboutUs() {
               <div>
                 <h4 className="font-semibold mb-2">Quality Assurance</h4>
                 <p className="text-sm text-muted-foreground">
-                  Rigorous quality control processes ensuring every product meets our high standards.
+                  Rigorous quality control ensures every garment meets global
+                  standards.
                 </p>
               </div>
             </div>
@@ -235,9 +388,10 @@ export function AboutUs() {
             <div className="flex items-start gap-4 p-4 rounded-lg bg-white/50">
               <Users className="h-8 w-8 text-orange-600 flex-shrink-0 mt-1" />
               <div>
-                <h4 className="font-semibold mb-2">Dedicated Support Team</h4>
+                <h4 className="font-semibold mb-2">Skilled Workforce</h4>
                 <p className="text-sm text-muted-foreground">
-                  Personal account managers and 24/7 customer support for all your needs.
+                  Over 4,755 dedicated employees driving excellence in every
+                  product.
                 </p>
               </div>
             </div>
@@ -245,9 +399,10 @@ export function AboutUs() {
             <div className="flex items-start gap-4 p-4 rounded-lg bg-white/50">
               <Zap className="h-8 w-8 text-yellow-600 flex-shrink-0 mt-1" />
               <div>
-                <h4 className="font-semibold mb-2">Fast Turnaround</h4>
+                <h4 className="font-semibold mb-2">High Production Capacity</h4>
                 <p className="text-sm text-muted-foreground">
-                  Industry-leading production times without compromising on quality.
+                  Industry-leading capacity with specialized factories for
+                  diverse apparel categories.
                 </p>
               </div>
             </div>
@@ -255,9 +410,10 @@ export function AboutUs() {
             <div className="flex items-start gap-4 p-4 rounded-lg bg-white/50">
               <Heart className="h-8 w-8 text-red-600 flex-shrink-0 mt-1" />
               <div>
-                <h4 className="font-semibold mb-2">Sustainable Practices</h4>
+                <h4 className="font-semibold mb-2">Community Commitment</h4>
                 <p className="text-sm text-muted-foreground">
-                  Committed to eco-friendly manufacturing and sustainable business practices.
+                  Dedicated to improving the community through sustainable
+                  practices and local employment.
                 </p>
               </div>
             </div>
@@ -270,23 +426,24 @@ export function AboutUs() {
         <CardContent className="p-12 text-center">
           <h2 className="text-3xl font-bold mb-4">Ready to Partner with Us?</h2>
           <p className="text-blue-100 text-lg mb-8 max-w-2xl mx-auto">
-            Join thousands of businesses who trust Ritz Clothing for their apparel needs. 
-            Let's create something amazing together.
+            Join leading brands who trust Ritz Clothing for premium Babywear,
+            Kidswear, Casualwear, and more. Let's create exceptional apparel
+            together.
           </p>
           <div className="flex justify-center gap-4">
-            <Button 
-              size="lg" 
-              variant="secondary" 
+            <Button
+              size="lg"
+              variant="secondary"
               className="bg-white text-blue-600 hover:bg-blue-50"
-              onClick={() => navigate('/contact')}
+              onClick={() => navigate("/contact")}
             >
               Contact Us Today
             </Button>
-            <Button 
-              size="lg" 
-              variant="outline" 
-              className="border-white text-white hover:bg-white/10"
-              onClick={() => navigate('/products')}
+            <Button
+              size="lg"
+              variant="outline"
+              className="border-white text-black hover:bg-white/10"
+              onClick={() => navigate("/products")}
             >
               View Our Products
             </Button>
@@ -294,5 +451,5 @@ export function AboutUs() {
         </CardContent>
       </Card>
     </div>
-  )
+  );
 }

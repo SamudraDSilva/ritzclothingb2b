@@ -1,16 +1,17 @@
-console.log('QUOTE ROUTES: Starting to load quoteRoutes.js');
-
 const express = require('express');
-const { authenticateToken } = require('./middleware/auth');
 const QuoteService = require('../services/quoteService');
+const { requireUser } = require('./middleware/auth');
 
 const router = express.Router();
 
-// Request a quote
-router.post('/request', authenticateToken, async (req, res) => {
+// Submit a new quote request
+router.post('/request', requireUser, async (req, res) => {
   try {
-    const { productId, quantity, color, size, customization, specialRequirements } = req.body;
+    console.log('Quote request received from user', req.user._id + ':', req.body);
 
+    const { productId, quantity, customization, message, hasLogo, logoPosition, logoSize, customRequirements } = req.body;
+
+    // Validate required fields
     if (!productId || !quantity) {
       return res.status(400).json({
         success: false,
@@ -18,80 +19,92 @@ router.post('/request', authenticateToken, async (req, res) => {
       });
     }
 
-    const quote = await QuoteService.createQuote(req.user._id, {
+    // Prepare quote data
+    const quoteData = {
       productId,
       quantity,
-      color,
-      size,
-      customization: customization || {},
-      specialRequirements: specialRequirements || ''
-    });
+      customization,
+      message,
+      hasLogo,
+      logoPosition,
+      logoSize,
+      customRequirements
+    };
+
+    console.log('Prepared quote data:', quoteData);
+
+    const quote = await QuoteService.createQuote(req.user._id, quoteData);
 
     res.status(201).json({
       success: true,
       message: 'Quote request submitted successfully',
       data: { quote }
     });
+
   } catch (error) {
-    console.error('Error creating quote:', error);
+    console.error('Error creating quote:', error.message, error);
     res.status(500).json({
       success: false,
-      message: 'Failed to create quote',
-      error: error.message
+      message: error.message || 'Failed to create quote'
     });
   }
 });
 
 // Get user's quotes
-router.get('/user', authenticateToken, async (req, res) => {
+router.get('/my-quotes', requireUser, async (req, res) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
+    const { status, productId } = req.query;
+    const filters = {};
 
-    const result = await QuoteService.getUserQuotes(req.user._id, { page, limit });
+    if (status) filters.status = status;
+    if (productId) filters.productId = productId;
 
-    res.json({
+    const quotes = await QuoteService.getUserQuotes(req.user._id, filters);
+
+    res.status(200).json({
       success: true,
-      data: result
+      data: { quotes }
     });
+
   } catch (error) {
-    console.error('Error fetching user quotes:', error);
+    console.error('Error fetching quotes:', error.message);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch quotes',
-      error: error.message
+      message: error.message || 'Failed to fetch quotes'
     });
   }
 });
 
-// Get specific quote
-router.get('/:id', authenticateToken, async (req, res) => {
+// Get a specific quote
+router.get('/:quoteId', requireUser, async (req, res) => {
   try {
-    const quote = await QuoteService.getQuoteById(req.params.id, req.user._id);
+    const { quoteId } = req.params;
+    const quote = await QuoteService.getQuoteById(quoteId);
 
-    if (!quote) {
-      return res.status(404).json({
+    // Check if user owns this quote or is admin
+    if (quote.userId._id.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+      return res.status(403).json({
         success: false,
-        message: 'Quote not found'
+        message: 'Access denied'
       });
     }
 
-    res.json({
+    res.status(200).json({
       success: true,
       data: { quote }
     });
+
   } catch (error) {
-    console.error('Error fetching quote:', error);
+    console.error('Error fetching quote:', error.message);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch quote',
-      error: error.message
+      message: error.message || 'Failed to fetch quote'
     });
   }
 });
 
 // Update quote status (admin only)
-router.put('/:id/status', authenticateToken, async (req, res) => {
+router.patch('/:quoteId/status', requireUser, async (req, res) => {
   try {
     if (req.user.role !== 'admin') {
       return res.status(403).json({
@@ -100,7 +113,8 @@ router.put('/:id/status', authenticateToken, async (req, res) => {
       });
     }
 
-    const { status, adminNotes, unitPrice } = req.body;
+    const { quoteId } = req.params;
+    const { status, notes } = req.body;
 
     if (!status) {
       return res.status(400).json({
@@ -109,53 +123,19 @@ router.put('/:id/status', authenticateToken, async (req, res) => {
       });
     }
 
-    const quote = await QuoteService.updateQuoteStatus(req.params.id, {
-      status,
-      adminNotes,
-      unitPrice
-    });
+    const quote = await QuoteService.updateQuoteStatus(quoteId, status, notes);
 
-    res.json({
+    res.status(200).json({
       success: true,
       message: 'Quote status updated successfully',
       data: { quote }
     });
+
   } catch (error) {
-    console.error('Error updating quote status:', error);
+    console.error('Error updating quote status:', error.message);
     res.status(500).json({
       success: false,
-      message: 'Failed to update quote status',
-      error: error.message
-    });
-  }
-});
-
-// Get all quotes (admin only)
-router.get('/', authenticateToken, async (req, res) => {
-  try {
-    if (req.user.role !== 'admin') {
-      return res.status(403).json({
-        success: false,
-        message: 'Admin access required'
-      });
-    }
-
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const status = req.query.status;
-
-    const result = await QuoteService.getAllQuotes({ page, limit, status });
-
-    res.json({
-      success: true,
-      data: result
-    });
-  } catch (error) {
-    console.error('Error fetching all quotes:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch quotes',
-      error: error.message
+      message: error.message || 'Failed to update quote status'
     });
   }
 });

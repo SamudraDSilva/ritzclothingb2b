@@ -2,101 +2,121 @@ const Order = require('../models/Order');
 const Product = require('../models/Product');
 
 class OrderService {
-  static async createOrder(userId, orderData) {
+  async createOrder(userId, orderData) {
     try {
-      const { items, shippingAddress, notes } = orderData;
+      console.log(`=== ORDER SERVICE CREATE ORDER START ===`);
+      console.log(`Creating order for user ${userId}:`, orderData);
 
-      // Calculate total amount
-      let totalAmount = 0;
-      const processedItems = [];
-
-      for (const item of items) {
-        const product = await Product.findById(item.productId);
-        if (!product) {
-          throw new Error(`Product not found: ${item.productId}`);
-        }
-
-        const itemTotal = item.quantity * item.unitPrice;
-        totalAmount += itemTotal;
-
-        processedItems.push({
-          productId: item.productId,
-          productName: product.name,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          customization: item.customization || {}
-        });
+      // Validate product exists
+      const product = await Product.findById(orderData.productId);
+      if (!product) {
+        throw new Error('Product not found');
       }
 
-      const order = new Order({
+      console.log('Product found:', { id: product._id, name: product.name, price: product.price });
+
+      // Generate order number manually
+      const count = await Order.countDocuments();
+      const year = new Date().getFullYear();
+      const orderNumber = `ORD-${year}-${String(count + 1).padStart(3, '0')}`;
+      
+      // Calculate total amount manually
+      const unitPrice = orderData.unitPrice || product.price;
+      const totalAmount = unitPrice * orderData.quantity;
+
+      console.log('Generated orderNumber:', orderNumber);
+      console.log('Calculated totalAmount:', totalAmount);
+
+      // Create order with product information and calculated values
+      const orderDoc = {
         userId,
-        items: processedItems,
-        totalAmount,
-        shippingAddress,
-        notes,
-        status: 'pending',
+        productId: orderData.productId,
+        productName: product.name,
+        productImage: product.image,
+        quantity: orderData.quantity,
+        unitPrice: unitPrice,
+        totalAmount: totalAmount,
+        orderNumber: orderNumber,
+        customization: orderData.customization || {},
         timeline: [{
-          status: 'pending',
+          status: 'Order Placed',
           date: new Date(),
-          notes: 'Order placed'
+          description: 'Your order has been successfully placed'
         }]
+      };
+
+      console.log('Order document to be created:', JSON.stringify(orderDoc, null, 2));
+
+      console.log('=== CREATING NEW ORDER INSTANCE ===');
+      const order = new Order(orderDoc);
+      console.log('Order instance created successfully');
+      console.log('Order instance properties:', {
+        orderNumber: order.orderNumber,
+        totalAmount: order.totalAmount,
+        unitPrice: order.unitPrice,
+        quantity: order.quantity,
+        isNew: order.isNew,
+        isModified: order.isModified()
       });
 
-      await order.save();
-      await order.populate('userId', 'firstName lastName email companyName');
-      
-      return order;
+      console.log('=== ABOUT TO CALL order.save() ===');
+      const savedOrder = await order.save();
+      console.log('=== ORDER SAVED SUCCESSFULLY ===');
+      console.log(`Order saved successfully: ${savedOrder.orderNumber}`);
+      console.log('Saved order details:', {
+        id: savedOrder._id,
+        orderNumber: savedOrder.orderNumber,
+        totalAmount: savedOrder.totalAmount
+      });
+
+      return await this.getOrderById(savedOrder._id, userId);
     } catch (error) {
+      console.error('=== ORDER SERVICE ERROR ===');
       console.error('Error creating order:', error);
+      console.error('Error name:', error.name);
+      console.error('Error message:', error.message);
+      console.error('Error stack:', error.stack);
       throw error;
     }
   }
 
-  static async getUserOrders(userId, options = {}) {
+  async getOrdersByUserId(userId, filters = {}) {
     try {
-      const { page = 1, limit = 10, status } = options;
-      const skip = (page - 1) * limit;
+      console.log(`Fetching orders for user ${userId} with filters:`, filters);
 
-      const filter = { userId };
-      if (status) {
-        filter.status = status;
+      const query = { userId };
+
+      // Fix: Access the status directly from filters, not as a nested object
+      if (filters.status && filters.status !== 'all' && filters.status !== '') {
+        query.status = filters.status;
       }
 
-      const orders = await Order.find(filter)
-        .populate('userId', 'firstName lastName email companyName')
-        .populate('items.productId', 'name image')
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit);
+      console.log('Final query object:', query);
 
-      const total = await Order.countDocuments(filter);
+      const orders = await Order.find(query)
+        .populate('productId', 'name image')
+        .sort({ createdAt: -1 });
 
-      return {
-        orders,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
-      };
+      console.log(`Found ${orders.length} orders for user ${userId}`);
+      return orders;
     } catch (error) {
-      console.error('Error fetching user orders:', error);
+      console.error('Error fetching orders:', error);
       throw error;
     }
   }
 
-  static async getOrderById(orderId, userId = null) {
+  async getOrderById(orderId, userId) {
     try {
-      const filter = { _id: orderId };
-      if (userId) {
-        filter.userId = userId;
+      console.log(`Fetching order ${orderId} for user ${userId}`);
+
+      const order = await Order.findOne({ _id: orderId, userId })
+        .populate('productId', 'name image category material');
+
+      if (!order) {
+        throw new Error('Order not found');
       }
 
-      const order = await Order.findOne(filter)
-        .populate('userId', 'firstName lastName email companyName')
-        .populate('items.productId', 'name image price');
-
+      console.log(`Order found: ${order.orderNumber}`);
       return order;
     } catch (error) {
       console.error('Error fetching order:', error);
@@ -104,65 +124,69 @@ class OrderService {
     }
   }
 
-  static async updateOrderStatus(orderId, updateData) {
+  async updateOrderStatus(orderId, userId, status, description) {
     try {
-      const { status, notes } = updateData;
+      console.log(`Updating order ${orderId} status to ${status} for user ${userId}`);
 
-      const order = await Order.findById(orderId);
+      const order = await Order.findOne({ _id: orderId, userId });
       if (!order) {
         throw new Error('Order not found');
       }
 
+      // Update status and progress based on status
       order.status = status;
+      
+      // Set progress based on status
+      switch (status) {
+        case 'pending':
+          order.progress = 0;
+          break;
+        case 'processing':
+          order.progress = 50;
+          break;
+        case 'completed':
+          order.progress = 100;
+          break;
+        case 'cancelled':
+          order.progress = 0;
+          break;
+        default:
+          order.progress = order.progress || 0;
+      }
+
+      // Add timeline entry
       order.timeline.push({
-        status,
+        status: status.charAt(0).toUpperCase() + status.slice(1),
         date: new Date(),
-        notes: notes || ''
+        description: description || `Order status updated to ${status}`
       });
 
-      await order.save();
-      await order.populate('userId', 'firstName lastName email companyName');
-      
-      return order;
+      const updatedOrder = await order.save();
+      console.log(`Order ${orderId} status updated successfully`);
+
+      return updatedOrder;
     } catch (error) {
       console.error('Error updating order status:', error);
       throw error;
     }
   }
 
-  static async getAllOrders(options = {}) {
+  async getRecentOrders(userId, limit = 5) {
     try {
-      const { page = 1, limit = 10, status } = options;
-      const skip = (page - 1) * limit;
+      console.log(`Fetching recent orders for user ${userId}, limit: ${limit}`);
 
-      const filter = {};
-      if (status) {
-        filter.status = status;
-      }
-
-      const orders = await Order.find(filter)
-        .populate('userId', 'firstName lastName email companyName')
-        .populate('items.productId', 'name image')
+      const orders = await Order.find({ userId })
+        .populate('productId', 'name image')
         .sort({ createdAt: -1 })
-        .skip(skip)
         .limit(limit);
 
-      const total = await Order.countDocuments(filter);
-
-      return {
-        orders,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
-      };
+      console.log(`Found ${orders.length} recent orders for user ${userId}`);
+      return orders;
     } catch (error) {
-      console.error('Error fetching all orders:', error);
+      console.error('Error fetching recent orders:', error);
       throw error;
     }
   }
 }
 
-module.exports = OrderService;
+module.exports = new OrderService();

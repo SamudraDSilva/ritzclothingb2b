@@ -2,145 +2,156 @@ const Quote = require('../models/Quote');
 const Product = require('../models/Product');
 
 class QuoteService {
-  static async createQuote(userId, quoteData) {
+  async createQuote(userId, quoteData) {
     try {
-      const { productId, quantity, color, size, customization, specialRequirements } = quoteData;
+      console.log('Creating quote for user', userId, 'with data:', quoteData);
 
-      const product = await Product.findById(productId);
+      // Extract customization data properly
+      const customization = quoteData.customization || {};
+      
+      // Get product to determine unit price
+      const product = await Product.findById(quoteData.productId);
       if (!product) {
         throw new Error('Product not found');
       }
 
+      // Prepare quote data with proper field mapping
       const quote = new Quote({
         userId,
-        productId,
-        quantity,
-        color,
-        size,
-        customization: customization || {},
-        specialRequirements: specialRequirements || '',
+        productId: quoteData.productId,
+        quantity: quoteData.quantity,
+        color: customization.color || quoteData.color,
+        size: customization.size || quoteData.size,
+        hasLogo: quoteData.hasLogo || customization.hasLogo || false,
+        logoPosition: quoteData.logoPosition || customization.logoPosition || 'chest',
+        logoSize: quoteData.logoSize || customization.logoSize || 5,
+        customRequirements: quoteData.customRequirements || quoteData.message || '',
         unitPrice: product.price,
-        totalAmount: product.price * quantity,
         status: 'pending'
       });
 
-      await quote.save();
-      await quote.populate('userId', 'firstName lastName email companyName');
-      await quote.populate('productId', 'name image price');
+      console.log('Quote object before save:', {
+        userId: quote.userId,
+        productId: quote.productId,
+        quantity: quote.quantity,
+        color: quote.color,
+        size: quote.size,
+        hasLogo: quote.hasLogo,
+        logoPosition: quote.logoPosition,
+        logoSize: quote.logoSize,
+        customRequirements: quote.customRequirements,
+        unitPrice: quote.unitPrice,
+        status: quote.status
+      });
+
+      const savedQuote = await quote.save();
+      console.log('Quote created successfully:', savedQuote.quoteNumber);
+
+      return savedQuote;
+    } catch (error) {
+      console.error('Error creating quote:', error.message);
+      throw error;
+    }
+  }
+
+  async getQuoteById(quoteId) {
+    try {
+      const quote = await Quote.findById(quoteId)
+        .populate('userId', 'firstName lastName email companyName')
+        .populate('productId', 'name description price image');
       
-      return quote;
-    } catch (error) {
-      console.error('Error creating quote:', error);
-      throw error;
-    }
-  }
-
-  static async getUserQuotes(userId, options = {}) {
-    try {
-      const { page = 1, limit = 10 } = options;
-      const skip = (page - 1) * limit;
-
-      const quotes = await Quote.find({ userId })
-        .populate('productId', 'name image price')
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit);
-
-      const total = await Quote.countDocuments({ userId });
-
-      return {
-        quotes,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
-        }
-      };
-    } catch (error) {
-      console.error('Error fetching user quotes:', error);
-      throw error;
-    }
-  }
-
-  static async getQuoteById(quoteId, userId = null) {
-    try {
-      const filter = { _id: quoteId };
-      if (userId) {
-        filter.userId = userId;
+      if (!quote) {
+        throw new Error('Quote not found');
       }
 
-      const quote = await Quote.findOne(filter)
-        .populate('userId', 'firstName lastName email companyName')
-        .populate('productId', 'name image price');
-
       return quote;
     } catch (error) {
-      console.error('Error fetching quote:', error);
+      console.error('Error fetching quote:', error.message);
       throw error;
     }
   }
 
-  static async updateQuoteStatus(quoteId, updateData) {
+  async getUserQuotes(userId, filters = {}) {
     try {
-      const { status, adminNotes, unitPrice } = updateData;
+      const query = { userId };
 
+      // Apply filters
+      if (filters.status) {
+        query.status = filters.status;
+      }
+
+      if (filters.productId) {
+        query.productId = filters.productId;
+      }
+
+      const quotes = await Quote.find(query)
+        .populate('productId', 'name description price image')
+        .sort({ createdAt: -1 });
+
+      return quotes;
+    } catch (error) {
+      console.error('Error fetching user quotes:', error.message);
+      throw error;
+    }
+  }
+
+  async updateQuoteStatus(quoteId, status, notes = '') {
+    try {
       const quote = await Quote.findById(quoteId);
+      
       if (!quote) {
         throw new Error('Quote not found');
       }
 
       quote.status = status;
-      if (adminNotes) quote.adminNotes = adminNotes;
-      if (unitPrice) {
-        quote.unitPrice = unitPrice;
-        quote.totalAmount = unitPrice * quote.quantity;
+      if (notes) {
+        quote.notes = notes;
       }
 
-      await quote.save();
-      await quote.populate('userId', 'firstName lastName email companyName');
-      await quote.populate('productId', 'name image price');
-      
-      return quote;
+      const updatedQuote = await quote.save();
+      console.log('Quote status updated:', quoteId, 'to', status);
+
+      return updatedQuote;
     } catch (error) {
-      console.error('Error updating quote status:', error);
+      console.error('Error updating quote status:', error.message);
       throw error;
     }
   }
 
-  static async getAllQuotes(options = {}) {
+  async getQuoteStats(userId) {
     try {
-      const { page = 1, limit = 10, status } = options;
-      const skip = (page - 1) * limit;
-
-      const filter = {};
-      if (status) {
-        filter.status = status;
-      }
-
-      const quotes = await Quote.find(filter)
-        .populate('userId', 'firstName lastName email companyName')
-        .populate('productId', 'name image price')
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit);
-
-      const total = await Quote.countDocuments(filter);
-
-      return {
-        quotes,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit)
+      const stats = await Quote.aggregate([
+        { $match: { userId: userId } },
+        {
+          $group: {
+            _id: '$status',
+            count: { $sum: 1 },
+            totalAmount: { $sum: '$totalAmount' }
+          }
         }
+      ]);
+
+      const result = {
+        total: 0,
+        pending: 0,
+        approved: 0,
+        rejected: 0,
+        expired: 0,
+        totalValue: 0
       };
+
+      stats.forEach(stat => {
+        result.total += stat.count;
+        result[stat._id] = stat.count;
+        result.totalValue += stat.totalAmount || 0;
+      });
+
+      return result;
     } catch (error) {
-      console.error('Error fetching all quotes:', error);
+      console.error('Error fetching quote stats:', error.message);
       throw error;
     }
   }
 }
 
-module.exports = QuoteService;
+module.exports = new QuoteService();

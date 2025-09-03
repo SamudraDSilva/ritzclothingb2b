@@ -84,7 +84,7 @@ const seedUsers = async () => {
         companyName: 'Smith Enterprises',
         businessType: 'Retailer',
         address: '456 Business Ave, Business City, BC 67890',
-        role: 'customer',
+        role: 'user',
         isVerified: true
       },
       {
@@ -95,7 +95,7 @@ const seedUsers = async () => {
         companyName: 'Johnson Corp',
         businessType: 'Distributor',
         address: '789 Commerce St, Commerce City, CC 11111',
-        role: 'customer',
+        role: 'user',
         isVerified: true
       },
       {
@@ -106,7 +106,7 @@ const seedUsers = async () => {
         companyName: 'Brown Industries',
         businessType: 'Retailer',
         address: '321 Trade Blvd, Trade City, TC 22222',
-        role: 'customer',
+        role: 'user',
         isVerified: true
       },
       {
@@ -115,9 +115,9 @@ const seedUsers = async () => {
         email: 'lisa@company4.com',
         password: hashedPassword,
         companyName: 'Davis Fashion',
-        businessType: 'Retailer',
+        businessType: 'Boutique',
         address: '654 Style Street, Style City, SC 33333',
-        role: 'customer',
+        role: 'user',
         isVerified: true
       }
     ];
@@ -296,21 +296,15 @@ const seedOrders = async (users, products) => {
   try {
     console.log('SEED: Starting order seeding...');
 
-    const regularUsers = users.filter(user => user.role === 'customer');
+    const regularUsers = users.filter(user => user.role === 'user');
     console.log('SEED: Found', regularUsers.length, 'regular users for orders');
-
-    // Get current order count to generate unique order numbers
-    const existingOrderCount = await Order.countDocuments();
-    console.log('SEED: Existing order count:', existingOrderCount);
 
     const orders = [
       {
-        orderNumber: `ORD-${String(existingOrderCount + 1).padStart(6, '0')}`, // Manually generate order number
         userId: regularUsers[0]._id, // John Smith
         items: [
           {
-            productId: products[0]._id,
-            productName: products[0].name,
+            productId: products[0]._id, // Classic Cotton T-Shirt
             quantity: 100,
             unitPrice: 12.99,
             customization: {
@@ -322,24 +316,22 @@ const seedOrders = async (users, products) => {
           }
         ],
         totalAmount: 1299,
-        status: 'delivered',
+        status: 'completed',
         shippingAddress: '456 Business Ave, Business City, BC 67890',
         timeline: [
           { status: 'pending', date: new Date('2024-01-15'), notes: 'Order placed' },
           { status: 'confirmed', date: new Date('2024-01-16'), notes: 'Order confirmed' },
           { status: 'processing', date: new Date('2024-01-18'), notes: 'Production started' },
           { status: 'shipped', date: new Date('2024-01-25'), notes: 'Order shipped' },
-          { status: 'delivered', date: new Date('2024-01-28'), notes: 'Order delivered' }
+          { status: 'completed', date: new Date('2024-01-28'), notes: 'Order delivered' }
         ],
         createdAt: new Date('2024-01-15')
       },
       {
-        orderNumber: `ORD-${String(existingOrderCount + 2).padStart(6, '0')}`, // Manually generate order number
         userId: regularUsers[1]._id, // Sarah Johnson
         items: [
           {
-            productId: products[1]._id,
-            productName: products[1].name,
+            productId: products[1]._id, // Professional Polo Shirt
             quantity: 50,
             unitPrice: 18.99,
             customization: {
@@ -361,12 +353,10 @@ const seedOrders = async (users, products) => {
         createdAt: new Date('2024-01-20')
       },
       {
-        orderNumber: `ORD-${String(existingOrderCount + 3).padStart(6, '0')}`, // Manually generate order number
         userId: regularUsers[2]._id, // Mike Brown
         items: [
           {
-            productId: products[2]._id,
-            productName: products[2].name,
+            productId: products[2]._id, // Comfort Fleece Hoodie
             quantity: 30,
             unitPrice: 24.99,
             customization: {
@@ -377,29 +367,27 @@ const seedOrders = async (users, products) => {
           }
         ],
         totalAmount: 749.70,
-        status: 'delivered',
+        status: 'completed',
         shippingAddress: '321 Trade Blvd, Trade City, TC 22222',
         timeline: [
           { status: 'pending', date: new Date('2024-01-10'), notes: 'Order placed' },
           { status: 'confirmed', date: new Date('2024-01-11'), notes: 'Order confirmed' },
           { status: 'processing', date: new Date('2024-01-13'), notes: 'Production started' },
           { status: 'shipped', date: new Date('2024-01-18'), notes: 'Order shipped' },
-          { status: 'delivered', date: new Date('2024-01-22'), notes: 'Order delivered' }
+          { status: 'completed', date: new Date('2024-01-22'), notes: 'Order delivered' }
         ],
         createdAt: new Date('2024-01-10')
       }
     ];
 
     console.log('SEED: About to insert', orders.length, 'orders');
-    console.log('SEED: Order numbers being created:', orders.map(o => o.orderNumber));
-
     const createdOrders = await Order.insertMany(orders);
     console.log('SEED: Orders created successfully. Count:', createdOrders.length);
-
+    
     // Verify orders were actually saved
     const orderCount = await Order.countDocuments();
     console.log('SEED: Total orders in database after seeding:', orderCount);
-
+    
     return createdOrders;
   } catch (error) {
     console.error('SEED: Error seeding orders:', error);
@@ -412,13 +400,13 @@ const seedReviews = async (users, products, orders) => {
   try {
     console.log('SEED: Starting review seeding...');
 
-    const regularUsers = users.filter(user => user.role === 'customer');
+    const regularUsers = users.filter(user => user.role === 'user');
     console.log('SEED: Found', regularUsers.length, 'regular users for reviews');
 
     const reviews = [
       {
-        userId: regularUsers[0]._id,
-        productId: products[0]._id,
+        userId: regularUsers[0]._id, // John Smith
+        productId: products[0]._id, // Classic Cotton T-Shirt
         orderId: orders[0]._id,
         rating: 5,
         title: 'Excellent Quality T-Shirts',
@@ -433,8 +421,8 @@ const seedReviews = async (users, products, orders) => {
         createdAt: new Date('2024-01-29')
       },
       {
-        userId: regularUsers[2]._id,
-        productId: products[2]._id,
+        userId: regularUsers[2]._id, // Mike Brown
+        productId: products[2]._id, // Comfort Fleece Hoodie
         orderId: orders[2]._id,
         rating: 4,
         title: 'Great Hoodies, Fast Delivery',
@@ -449,8 +437,8 @@ const seedReviews = async (users, products, orders) => {
         createdAt: new Date('2024-01-24')
       },
       {
-        userId: regularUsers[3]._id,
-        productId: products[1]._id,
+        userId: regularUsers[3]._id, // Lisa Davis
+        productId: products[1]._id, // Professional Polo Shirt
         rating: 3,
         title: 'Good Quality but Limited Color Options',
         comment: 'The polo shirts are good quality but I wish there were more color options available. The fit is nice though.',
@@ -462,8 +450,8 @@ const seedReviews = async (users, products, orders) => {
         createdAt: new Date('2024-01-18')
       },
       {
-        userId: regularUsers[1]._id,
-        productId: products[3]._id,
+        userId: regularUsers[1]._id, // Sarah Johnson
+        productId: products[3]._id, // Denim Work Pants
         rating: 2,
         title: 'Sizing Issues',
         comment: 'The pants are decent quality but the sizing seems off. Ordered size 34 but they fit more like 32. Had to reorder.',
@@ -475,8 +463,8 @@ const seedReviews = async (users, products, orders) => {
         createdAt: new Date('2024-01-12')
       },
       {
-        userId: regularUsers[0]._id,
-        productId: products[4]._id,
+        userId: regularUsers[0]._id, // John Smith
+        productId: products[4]._id, // Weather Resistant Jacket
         rating: 4,
         title: 'Good Value for Money',
         comment: 'These jackets provide good weather protection and the price is reasonable. Would recommend for light outdoor work.',
@@ -532,18 +520,18 @@ const seedQuotes = async (users, products) => {
   try {
     console.log('SEED: Starting quote seeding...');
 
-    const regularUsers = users.filter(user => user.role === 'customer');
+    const regularUsers = users.filter(user => user.role === 'user');
 
     const quotes = [
       {
-        userId: regularUsers[1]._id,
-        productId: products[1]._id,
+        userId: regularUsers[1]._id, // Sarah Johnson
+        productId: products[1]._id, // Professional Polo Shirt
         quantity: 75,
         unitPrice: 17.99,
         totalAmount: 1349.25,
-        color: 'White', // Move color to top level
-        size: 'M', // Move size to top level
         customization: {
+          color: 'White',
+          size: 'M',
           logo: true,
           logoPosition: 'chest',
           logoFile: 'company-logo.png'
@@ -553,14 +541,14 @@ const seedQuotes = async (users, products) => {
         createdAt: new Date('2024-01-25')
       },
       {
-        userId: regularUsers[3]._id,
-        productId: products[0]._id,
+        userId: regularUsers[3]._id, // Lisa Davis
+        productId: products[0]._id, // Classic Cotton T-Shirt
         quantity: 200,
         unitPrice: 11.99,
         totalAmount: 2398,
-        color: 'Black', // Move color to top level
-        size: 'L', // Move size to top level
         customization: {
+          color: 'Black',
+          size: 'L',
           logo: true,
           logoPosition: 'back',
           logoFile: 'boutique-logo.png'
@@ -573,15 +561,13 @@ const seedQuotes = async (users, products) => {
     ];
 
     console.log('SEED: About to insert', quotes.length, 'quotes');
-    console.log('SEED: Sample quote structure:', JSON.stringify(quotes[0], null, 2));
-    
     const createdQuotes = await Quote.insertMany(quotes);
     console.log('SEED: Quotes created successfully. Count:', createdQuotes.length);
-
+    
     // Verify quotes were actually saved
     const quoteCount = await Quote.countDocuments();
     console.log('SEED: Total quotes in database after seeding:', quoteCount);
-
+    
     return createdQuotes;
   } catch (error) {
     console.error('SEED: Error seeding quotes:', error);

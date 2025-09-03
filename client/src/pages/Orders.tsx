@@ -1,10 +1,16 @@
-import { useEffect, useState } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
+import { useEffect, useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Package,
   Search,
@@ -13,91 +19,115 @@ import {
   Calendar,
   DollarSign,
   Truck,
-  Clock
-} from "lucide-react"
-import { useNavigate } from "react-router-dom"
-import { getOrders } from "@/api/orders"
-import { useToast } from "@/hooks/useToast"
+  Clock,
+} from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { getOrders } from "@/api/orders";
+import { useToast } from "@/hooks/useToast";
 
 export function Orders() {
-  const navigate = useNavigate()
-  const { toast } = useToast()
-  const [orders, setOrders] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-  const [searchTerm, setSearchTerm] = useState("")
-  const [statusFilter, setStatusFilter] = useState("all")
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   const loadOrders = async () => {
     try {
-      console.log("Loading orders...")
+      console.log("Loading orders...");
       console.log("Current statusFilter:", statusFilter);
       console.log("statusFilter type:", typeof statusFilter);
 
-      // Pass undefined if statusFilter is "all", otherwise pass the actual status
       const statusParam = statusFilter === "all" ? undefined : statusFilter;
-      const response = await getOrders(statusParam)
-      console.log("Orders API response:", response)
-      console.log("Orders in response:", response?.orders?.length || 0)
+      const response = await getOrders(statusParam);
+      console.log("Orders API response:", response);
+      console.log("Orders in response:", response?.orders?.length || 0);
 
       if (response?.success && Array.isArray(response.orders)) {
-        console.log("Setting orders:", response.orders.length, "orders")
-        setOrders(response.orders)
+        console.log("Setting orders:", response.orders.length, "orders");
+        setOrders(response.orders);
       } else {
-        console.log("Invalid response structure or no orders:", response)
-        setOrders([])
+        console.log("Invalid response structure or no orders:", response);
+        setOrders([]);
       }
-    } catch (error: any) {
-      console.error("Error loading orders:", error)
+    } catch (error) {
+      console.error("Error loading orders:", error);
       toast({
         title: "Error",
         description: "Failed to load orders",
-        variant: "destructive"
-      })
-      setOrders([])
+        variant: "destructive",
+      });
+      setOrders([]);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   useEffect(() => {
-    loadOrders()
-  }, [statusFilter])
+    loadOrders();
+  }, [statusFilter]);
 
-  const getStatusColor = (status: string) => {
+  const getStatusColor = (status) => {
     switch (status?.toLowerCase()) {
-      case 'completed':
-        return 'bg-green-100 text-green-800'
-      case 'processing':
-        return 'bg-blue-100 text-blue-800'
-      case 'pending':
-        return 'bg-yellow-100 text-yellow-800'
-      case 'cancelled':
-        return 'bg-red-100 text-red-800'
+      case "delivered": // Changed from "completed" to match admin statuses
+        return "bg-green-100 text-green-800";
+      case "shipped":
+        return "bg-blue-100 text-blue-800";
+      case "processing":
+        return "bg-yellow-100 text-yellow-800";
+      case "confirmed":
+        return "bg-purple-100 text-purple-800";
+      case "pending":
+        return "bg-orange-100 text-orange-800";
+      case "cancelled":
+        return "bg-red-100 text-red-800";
       default:
-        return 'bg-gray-100 text-gray-800'
+        return "bg-gray-100 text-gray-800";
     }
-  }
+  };
 
-  const getProgressColor = (progress: number) => {
-    if (progress >= 100) return 'bg-green-500'
-    if (progress >= 50) return 'bg-blue-500'
-    if (progress >= 25) return 'bg-yellow-500'
-    return 'bg-gray-300'
-  }
+  const getProgressPercentage = (status) => {
+    switch (status?.toLowerCase()) {
+      case "pending":
+        return 20;
+      case "confirmed":
+        return 40;
+      case "processing":
+        return 60;
+      case "shipped":
+        return 80;
+      case "delivered":
+        return 100;
+      case "cancelled":
+        return 0;
+      default:
+        return 0;
+    }
+  };
 
-  const filteredOrders = orders.filter(order => {
-    const matchesSearch = order?.orderNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         order?.productName?.toLowerCase().includes(searchTerm.toLowerCase())
-    return matchesSearch
-  })
+  const getProgressColor = (progress) => {
+    if (progress >= 100) return "bg-green-500";
+    if (progress >= 80) return "bg-blue-500";
+    if (progress >= 40) return "bg-yellow-500";
+    if (progress >= 20) return "bg-orange-500";
+    return "bg-red-500";
+  };
+
+  const filteredOrders = orders.filter((order) => {
+    const matchesSearch =
+      order?.orderNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      order?.productName?.toLowerCase().includes(searchTerm.toLowerCase());
+    return matchesSearch;
+  });
 
   console.log("Orders component render state:", {
     loading,
     ordersLength: orders.length,
     filteredOrdersLength: filteredOrders.length,
     statusFilter,
-    searchTerm
-  })
+    searchTerm,
+  });
 
   if (loading) {
     return (
@@ -121,7 +151,7 @@ export function Orders() {
           ))}
         </div>
       </div>
-    )
+    );
   }
 
   return (
@@ -153,10 +183,18 @@ export function Orders() {
                 />
               </div>
             </div>
-            <Select value={statusFilter} onValueChange={(value) => {
-              console.log("Status filter changed to:", value, "type:", typeof value);
-              setStatusFilter(value);
-            }}>
+            <Select
+              value={statusFilter}
+              onValueChange={(value) => {
+                console.log(
+                  "Status filter changed to:",
+                  value,
+                  "type:",
+                  typeof value
+                );
+                setStatusFilter(value);
+              }}
+            >
               <SelectTrigger className="w-48">
                 <Filter className="h-4 w-4 mr-2" />
                 <SelectValue placeholder="Filter by status" />
@@ -164,8 +202,10 @@ export function Orders() {
               <SelectContent>
                 <SelectItem value="all">All Orders</SelectItem>
                 <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="confirmed">Confirmed</SelectItem>
                 <SelectItem value="processing">Processing</SelectItem>
-                <SelectItem value="completed">Completed</SelectItem>
+                <SelectItem value="shipped">Shipped</SelectItem>
+                <SelectItem value="delivered">Delivered</SelectItem>
                 <SelectItem value="cancelled">Cancelled</SelectItem>
               </SelectContent>
             </Select>
@@ -184,7 +224,7 @@ export function Orders() {
                 ? "You haven't placed any orders yet"
                 : "No orders match your current filters"}
             </p>
-            <Button onClick={() => navigate('/products')}>
+            <Button onClick={() => navigate("/products")}>
               Browse Products
             </Button>
           </CardContent>
@@ -192,24 +232,39 @@ export function Orders() {
       ) : (
         <div className="grid gap-4">
           {filteredOrders.map((order) => (
-            <Card key={order?._id} className="hover:shadow-lg transition-shadow">
+            <Card
+              key={order?._id}
+              className="hover:shadow-lg transition-shadow"
+            >
               <CardContent className="p-6">
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex items-center gap-4">
                     <div className="h-16 w-16 rounded-lg overflow-hidden bg-gray-100">
                       <img
-                        src={order?.productImage || ''}
-                        alt={order?.productName || 'Product'}
+                        src={
+                          order?.productImage ||
+                          "https://via.placeholder.com/64"
+                        }
+                        alt={order?.productName || "Product"}
                         className="h-full w-full object-cover"
+                        onError={(e) => {
+                          e.target.src = "https://via.placeholder.com/64";
+                        }}
                       />
                     </div>
                     <div>
-                      <h3 className="font-semibold text-lg">{order?.orderNumber}</h3>
-                      <p className="text-muted-foreground">{order?.productName}</p>
+                      <h3 className="font-semibold text-lg">
+                        {order?.orderNumber || "N/A"}
+                      </h3>
+                      <p className="text-muted-foreground">
+                        {order?.productName || "N/A"}
+                      </p>
                       <div className="flex items-center gap-4 mt-1 text-sm text-muted-foreground">
                         <div className="flex items-center gap-1">
                           <Calendar className="h-3 w-3" />
-                          {order?.createdAt ? new Date(order.createdAt).toLocaleDateString() : 'Unknown Date'}
+                          {order?.createdAt
+                            ? new Date(order.createdAt).toLocaleDateString()
+                            : "Unknown Date"}
                         </div>
                         <div className="flex items-center gap-1">
                           <Package className="h-3 w-3" />
@@ -221,12 +276,11 @@ export function Orders() {
                   <div className="text-right">
                     <div className="flex items-center gap-2 mb-2">
                       <Badge className={getStatusColor(order?.status)}>
-                        {order?.status || 'Unknown'}
+                        {order?.status || "Unknown"}
                       </Badge>
                     </div>
                     <div className="flex items-center gap-1 text-lg font-bold">
-                      <DollarSign className="h-4 w-4" />
-                      {order?.totalAmount || 0}
+                      Rs. {order?.totalAmount?.toFixed(2) || "0.00"}
                     </div>
                   </div>
                 </div>
@@ -235,12 +289,18 @@ export function Orders() {
                 <div className="mb-4">
                   <div className="flex items-center justify-between text-sm mb-1">
                     <span className="text-muted-foreground">Progress</span>
-                    <span className="font-medium">{order?.progress || 0}%</span>
+                    <span className="font-medium">
+                      {getProgressPercentage(order?.status)}%
+                    </span>
                   </div>
                   <div className="w-full bg-gray-200 rounded-full h-2">
                     <div
-                      className={`h-2 rounded-full transition-all duration-300 ${getProgressColor(order?.progress || 0)}`}
-                      style={{ width: `${order?.progress || 0}%` }}
+                      className={`h-2 rounded-full transition-all duration-300 ${getProgressColor(
+                        getProgressPercentage(order?.status)
+                      )}`}
+                      style={{
+                        width: `${getProgressPercentage(order?.status)}%`,
+                      }}
                     />
                   </div>
                 </div>
@@ -249,19 +309,27 @@ export function Orders() {
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                   <div>
                     <p className="text-muted-foreground">Color</p>
-                    <p className="font-medium">{order?.customization?.color || 'N/A'}</p>
+                    <p className="font-medium">
+                      {order?.customization?.color || "N/A"}
+                    </p>
                   </div>
                   <div>
                     <p className="text-muted-foreground">Size</p>
-                    <p className="font-medium">{order?.customization?.size || 'N/A'}</p>
+                    <p className="font-medium">
+                      {order?.customization?.size || "N/A"}
+                    </p>
                   </div>
                   <div>
                     <p className="text-muted-foreground">Logo</p>
-                    <p className="font-medium">{order?.customization?.logo ? 'Yes' : 'No'}</p>
+                    <p className="font-medium">
+                      {order?.customization?.logo ? "Yes" : "No"}
+                    </p>
                   </div>
                   <div>
                     <p className="text-muted-foreground">Tracking</p>
-                    <p className="font-medium">{order?.trackingNumber || 'Not available'}</p>
+                    <p className="font-medium">
+                      {order?.trackingNumber || "Not available"}
+                    </p>
                   </div>
                 </div>
 
@@ -288,5 +356,5 @@ export function Orders() {
         </div>
       )}
     </div>
-  )
+  );
 }

@@ -3,85 +3,20 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { generateAccessToken, generateRefreshToken } = require('../utils/auth');
-const { authenticateToken } = require('./middleware/auth');
+const { requireUser } = require('./middleware/auth');
 
 const router = express.Router();
 
-// Register endpoint
-router.post('/register', async (req, res) => {
-  try {
-    const { firstName, lastName, email, password, companyName, businessType, address, phone } = req.body;
-
-    // Validate required fields
-    if (!firstName || !lastName || !email || !password || !companyName || !businessType || !address) {
-      return res.status(400).json({
-        success: false,
-        message: 'Missing required fields'
-      });
-    }
-
-    // Check if user already exists
-    const existingUser = await User.findOne({ email: email.toLowerCase() });
-    if (existingUser) {
-      return res.status(409).json({
-        success: false,
-        message: 'User with this email already exists'
-      });
-    }
-
-    // Create new user
-    const user = new User({
-      firstName,
-      lastName,
-      email: email.toLowerCase(),
-      password,
-      companyName,
-      businessType,
-      address,
-      phone,
-      role: 'customer',
-      isVerified: true,
-      isActive: true
-    });
-
-    await user.save();
-
-    // Generate tokens
-    const accessToken = generateAccessToken(user._id);
-    const refreshToken = generateRefreshToken(user._id);
-
-    // Save refresh token to user
-    user.refreshToken = refreshToken;
-    await user.save();
-
-    // Remove password from response
-    const userResponse = user.toJSON();
-
-    res.status(201).json({
-      success: true,
-      message: 'User registered successfully',
-      data: {
-        user: userResponse,
-        accessToken,
-        refreshToken
-      }
-    });
-  } catch (error) {
-    console.error('Registration error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Registration failed',
-      error: error.message
-    });
-  }
-});
-
-// Login endpoint
+// Login route
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body;
 
+    console.log(`Login attempt for email: ${email}`);
+
+    // Validate input
     if (!email || !password) {
+      console.log(`Login failed: Missing email or password`);
       return res.status(400).json({
         success: false,
         message: 'Email and password are required'
@@ -89,48 +24,47 @@ router.post('/login', async (req, res) => {
     }
 
     // Find user by email
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const user = await User.findOne({ email });
     if (!user) {
+      console.log(`Login failed: User not found for email ${email}`);
+      console.log(`Available users in database:`);
+      const allUsers = await User.find({}, 'email role');
+      allUsers.forEach(u => console.log(`  - ${u.email} (${u.role})`));
       return res.status(401).json({
         success: false,
-        message: 'Invalid credentials'
+        message: 'Invalid email or password'
       });
     }
 
-    // Check if user is active
-    if (!user.isActive) {
-      return res.status(401).json({
-        success: false,
-        message: 'Account is deactivated'
-      });
-    }
-
-    // Verify password
-    const isPasswordValid = await user.comparePassword(password);
+    // Check password
+    const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
+      console.log(`Login failed: Invalid password for email ${email}`);
       return res.status(401).json({
         success: false,
-        message: 'Invalid credentials'
+        message: 'Invalid email or password'
       });
     }
 
     // Generate tokens
-    const accessToken = generateAccessToken(user._id);
-    const refreshToken = generateRefreshToken(user._id);
+    const accessToken = generateAccessToken(user);
+    const refreshToken = generateRefreshToken(user);
 
-    // Save refresh token and update last login
-    user.refreshToken = refreshToken;
-    user.lastLogin = new Date();
-    await user.save();
+    console.log(`Login successful for user: ${user._id} (${user.email}) with role: ${user.role}`);
 
-    // Remove password from response
-    const userResponse = user.toJSON();
-
-    res.json({
+    // Return user data with tokens
+    res.status(200).json({
       success: true,
       message: 'Login successful',
       data: {
-        user: userResponse,
+        user: {
+          _id: user._id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          companyName: user.companyName,
+          role: user.role
+        },
         accessToken,
         refreshToken
       }
@@ -139,13 +73,84 @@ router.post('/login', async (req, res) => {
     console.error('Login error:', error);
     res.status(500).json({
       success: false,
-      message: 'Login failed',
-      error: error.message
+      message: 'Internal server error'
     });
   }
 });
 
-// Refresh token endpoint
+// Register route
+router.post('/register', async (req, res) => {
+  try {
+    const { email, password, firstName, lastName, companyName, businessType, address } = req.body;
+
+    console.log(`Registration attempt for email: ${email}`);
+
+    // Validate required fields
+    if (!email || !password || !firstName || !lastName || !companyName) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email, password, first name, last name, and company name are required'
+      });
+    }
+
+    // Check if user already exists
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      console.log(`Registration failed: User already exists for email ${email}`);
+      return res.status(409).json({
+        success: false,
+        message: 'User already exists with this email'
+      });
+    }
+
+    // Hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Create new user
+    const newUser = new User({
+      email,
+      password: hashedPassword,
+      firstName,
+      lastName,
+      companyName,
+      businessType: businessType || 'Other',
+      address: address || '',
+      role: 'customer' // Use 'customer' instead of 'user'
+    });
+
+    const savedUser = await newUser.save();
+
+    // Generate access token (only access token for registration)
+    const accessToken = generateAccessToken(savedUser);
+
+    console.log(`Registration successful for user: ${savedUser._id} (${savedUser.email})`);
+
+    // Return user data with access token
+    res.status(201).json({
+      success: true,
+      message: 'User registered successfully',
+      data: {
+        user: {
+          _id: savedUser._id,
+          email: savedUser.email,
+          firstName: savedUser.firstName,
+          lastName: savedUser.lastName,
+          companyName: savedUser.companyName,
+          role: savedUser.role
+        },
+        accessToken
+      }
+    });
+  } catch (error) {
+    console.error('Registration error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error'
+    });
+  }
+});
+
+// Refresh token route
 router.post('/refresh', async (req, res) => {
   try {
     const { refreshToken } = req.body;
@@ -153,81 +158,66 @@ router.post('/refresh', async (req, res) => {
     if (!refreshToken) {
       return res.status(401).json({
         success: false,
-        message: 'Refresh token required'
+        message: 'Refresh token is required'
       });
     }
 
     // Verify refresh token
     const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+    
+    // Find user
     const user = await User.findById(decoded.userId);
-
-    if (!user || user.refreshToken !== refreshToken) {
-      return res.status(403).json({
+    if (!user) {
+      return res.status(401).json({
         success: false,
         message: 'Invalid refresh token'
       });
     }
 
-    // Generate new tokens
-    const newAccessToken = generateAccessToken(user._id);
-    const newRefreshToken = generateRefreshToken(user._id);
+    // Generate new access token
+    const newAccessToken = generateAccessToken(user);
 
-    // Update refresh token
-    user.refreshToken = newRefreshToken;
-    await user.save();
+    console.log(`Token refreshed for user: ${user._id} (${user.email})`);
 
-    res.json({
+    res.status(200).json({
       success: true,
       data: {
         accessToken: newAccessToken,
-        refreshToken: newRefreshToken
+        user: {
+          _id: user._id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          companyName: user.companyName,
+          role: user.role
+        }
       }
     });
   } catch (error) {
     console.error('Token refresh error:', error);
-    res.status(403).json({
+    res.status(401).json({
       success: false,
       message: 'Invalid refresh token'
     });
   }
 });
 
-// Logout endpoint
-router.post('/logout', authenticateToken, async (req, res) => {
+// Logout route
+router.post('/logout', requireUser, async (req, res) => {
   try {
-    // Clear refresh token
-    req.user.refreshToken = null;
-    await req.user.save();
-
-    res.json({
+    console.log(`User logout: ${req.user._id} (${req.user.email})`);
+    
+    // In a production app, you might want to blacklist the token
+    // For now, we'll just return success
+    res.status(200).json({
       success: true,
-      message: 'Logout successful'
+      message: 'Logged out successfully'
     });
   } catch (error) {
     console.error('Logout error:', error);
     res.status(500).json({
       success: false,
-      message: 'Logout failed',
-      error: error.message
-    });
-  }
-});
-
-// Get current user endpoint
-router.get('/me', authenticateToken, async (req, res) => {
-  try {
-    res.json({
-      success: true,
-      data: {
-        user: req.user.toJSON()
-      }
-    });
-  } catch (error) {
-    console.error('Get user error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to get user information',
-      error: error.message
+      message: 'Internal server error'
     });
   }
 });

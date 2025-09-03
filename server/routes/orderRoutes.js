@@ -1,169 +1,180 @@
-console.log('ORDER ROUTES: Starting to load orderRoutes.js');
-
 const express = require('express');
-const { authenticateToken } = require('./middleware/auth');
-const OrderService = require('../services/orderService');
+const { requireUser } = require('./middleware/auth.js');
+const orderService = require('../services/orderService');
+const Order = require('../models/Order');
 
 const router = express.Router();
 
-// Create new order
-router.post('/create', authenticateToken, async (req, res) => {
+// Create a new order
+router.post('/', requireUser, async (req, res) => {
   try {
-    const { items, shippingAddress, notes } = req.body;
+    console.log(`Creating order for user ${req.user._id}:`, req.body);
 
-    if (!items || !Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Order items are required'
-      });
-    }
-
-    if (!shippingAddress) {
-      return res.status(400).json({
-        success: false,
-        message: 'Shipping address is required'
-      });
-    }
-
-    const order = await OrderService.createOrder(req.user._id, {
-      items,
-      shippingAddress,
-      notes: notes || ''
-    });
+    const order = await orderService.createOrder(req.user._id, req.body);
 
     res.status(201).json({
       success: true,
       message: 'Order created successfully',
-      data: { order }
+      order
     });
   } catch (error) {
-    console.error('Error creating order:', error);
+    console.error(`Error creating order: ${error.message}`);
     res.status(500).json({
       success: false,
-      message: 'Failed to create order',
-      error: error.message
+      message: error.message
     });
   }
 });
 
-// Get user's orders
-router.get('/user', authenticateToken, async (req, res) => {
+// Get recent orders for dashboard
+router.get('/recent', requireUser, async (req, res) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const status = req.query.status;
+    console.log(`Fetching recent orders for user ${req.user._id}`);
 
-    const result = await OrderService.getUserOrders(req.user._id, {
-      page,
-      limit,
-      status
-    });
+    const limit = parseInt(req.query.limit) || 5;
+    const orders = await orderService.getRecentOrders(req.user._id, limit);
 
-    res.json({
+    console.log(`Found ${orders.length} recent orders for user ${req.user._id}`);
+
+    res.status(200).json({
       success: true,
-      data: result
+      orders
+    });
+  } catch (error) {
+    console.error(`Error fetching recent orders: ${error.message}`);
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
+// Get user's orders with pagination
+router.get('/user', requireUser, async (req, res) => {
+  try {
+    const { page = 1, limit = 50, status } = req.query;
+
+    console.log(`Fetching orders for user ${req.user._id} with page: ${page}, limit: ${limit}, status: ${status}`);
+
+    const query = { userId: req.user._id };
+    if (status && status !== 'all' && status !== '') {
+      query.status = status;
+    }
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+
+    // Fix the populate path - remove the populate since it's causing the error
+    // We'll get the raw productId values and let the frontend handle product details
+    const orders = await Order.find(query)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(parseInt(limit));
+
+    const totalOrders = await Order.countDocuments(query);
+
+    console.log(`Found ${orders.length} orders for user ${req.user._id}`);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        orders,
+        totalOrders,
+        currentPage: parseInt(page),
+        totalPages: Math.ceil(totalOrders / parseInt(limit))
+      }
     });
   } catch (error) {
     console.error('Error fetching user orders:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch orders',
-      error: error.message
+      message: 'Failed to fetch orders'
     });
   }
 });
 
-// Get specific order
-router.get('/:id', authenticateToken, async (req, res) => {
+// Get user order history with optional status filter
+router.get('/', requireUser, async (req, res) => {
   try {
-    const order = await OrderService.getOrderById(req.params.id, req.user._id);
+    console.log('=== ORDER ROUTE GET START ===');
+    console.log(`Fetching orders for user ${req.user._id}`);
+    console.log('req.query:', JSON.stringify(req.query));
+    console.log('req.query.status:', req.query.status);
+    console.log('req.query.status type:', typeof req.query.status);
 
-    if (!order) {
-      return res.status(404).json({
-        success: false,
-        message: 'Order not found'
-      });
+    const filters = {};
+
+    // Handle both string and object cases for status
+    let statusValue = req.query.status;
+
+    // If status is an object with a nested status property, extract it
+    if (typeof statusValue === 'object' && statusValue !== null && statusValue.status !== undefined) {
+      statusValue = statusValue.status;
     }
 
-    res.json({
+    console.log('Extracted statusValue:', statusValue);
+    console.log('statusValue type:', typeof statusValue);
+
+    // Only add status to filters if it exists and is not empty
+    if (statusValue && statusValue !== 'all' && statusValue !== '') {
+      filters.status = statusValue;
+    }
+
+    console.log('Final filters object:', JSON.stringify(filters));
+    console.log('About to call orderService.getOrdersByUserId with filters:', filters);
+
+    const orders = await orderService.getOrdersByUserId(req.user._id, filters);
+
+    res.status(200).json({
       success: true,
-      data: { order }
+      orders
     });
   } catch (error) {
-    console.error('Error fetching order:', error);
+    console.error(`Error fetching orders: ${error.message}`);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch order',
-      error: error.message
+      message: error.message
     });
   }
 });
 
-// Update order status (admin only)
-router.put('/:id/status', authenticateToken, async (req, res) => {
+// Get specific order details
+router.get('/:id', requireUser, async (req, res) => {
   try {
-    if (req.user.role !== 'admin') {
-      return res.status(403).json({
-        success: false,
-        message: 'Admin access required'
-      });
-    }
+    console.log(`Fetching order ${req.params.id} for user ${req.user._id}`);
 
-    const { status, notes } = req.body;
+    const order = await orderService.getOrderById(req.params.id, req.user._id);
 
-    if (!status) {
-      return res.status(400).json({
-        success: false,
-        message: 'Status is required'
-      });
-    }
-
-    const order = await OrderService.updateOrderStatus(req.params.id, {
-      status,
-      notes: notes || ''
+    res.status(200).json({
+      success: true,
+      order
     });
+  } catch (error) {
+    console.error(`Error fetching order: ${error.message}`);
+    res.status(404).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
 
-    res.json({
+// Update order status
+router.patch('/:id/status', requireUser, async (req, res) => {
+  try {
+    console.log(`Updating order ${req.params.id} status for user ${req.user._id}:`, req.body);
+
+    const { status, description } = req.body;
+    const order = await orderService.updateOrderStatus(req.params.id, req.user._id, status, description);
+
+    res.status(200).json({
       success: true,
       message: 'Order status updated successfully',
-      data: { order }
+      order
     });
   } catch (error) {
-    console.error('Error updating order status:', error);
+    console.error(`Error updating order status: ${error.message}`);
     res.status(500).json({
       success: false,
-      message: 'Failed to update order status',
-      error: error.message
-    });
-  }
-});
-
-// Get all orders (admin only)
-router.get('/', authenticateToken, async (req, res) => {
-  try {
-    if (req.user.role !== 'admin') {
-      return res.status(403).json({
-        success: false,
-        message: 'Admin access required'
-      });
-    }
-
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const status = req.query.status;
-
-    const result = await OrderService.getAllOrders({ page, limit, status });
-
-    res.json({
-      success: true,
-      data: result
-    });
-  } catch (error) {
-    console.error('Error fetching all orders:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch orders',
-      error: error.message
+      message: error.message
     });
   }
 });
