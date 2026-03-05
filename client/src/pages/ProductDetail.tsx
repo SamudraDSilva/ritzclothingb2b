@@ -478,11 +478,11 @@ export function ProductDetail() {
 
   const handleWriteReview = () => {
     if (userOrders.length === 0) {
-      // toast({
-      //   title: "Cannot Write Review",
-      //   description: "You can only review products from completed orders",
-      //   variant: "destructive",
-      // });
+      toast({
+        title: "Cannot Write Review",
+        description: "You can only review products from completed orders",
+        variant: "destructive",
+      });
       return;
     }
 
